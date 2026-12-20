@@ -18,7 +18,7 @@ set(SOURCES src/main.cpp src/plat.cpp src/gfx.cpp src/level.cpp src/world.cpp sr
 if(VITA)
 	set(VITA_APP_NAME "Metal Cleats")
 	set(VITA_TITLEID "MCLT00001")
-	set(VITA_VERSION "00.90")
+	set(VITA_VERSION "00.91")
 	set(CMAKE_CXX_FLAGS_RELEASE "-O2 -mcpu=cortex-a9 -mfpu=neon -ffast-math")
 	add_executable(metalcleats ${SOURCES})
 	target_link_libraries(metalcleats
