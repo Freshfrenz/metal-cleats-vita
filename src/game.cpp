@@ -381,6 +381,9 @@ void Game::new_game(int n) {
 	lasting_allies.clear();
 	for (auto& x : split(g_save.get("allies"))) lasting_allies.insert(x);
 	snap = Snapshot();
+	// A new game starts Milan fresh: no disguise, not sneaking, not hidden. Without this the
+	// snapshot below took over the outfit he wore when the player chose New game.
+	p = Player();
 	items.clear(); allies.clear(); flags.clear(); objectives_active.clear(); objectives_done.clear();
 	messages.clear(); history.clear(); notes_read.clear(); item_names.clear();
 	for (Object& o : level.objects) { o.gone = false; o.fired = false; o.open = 0; o.asked = false; o.was = -1; }
