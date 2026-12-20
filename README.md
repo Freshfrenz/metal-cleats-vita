@@ -97,6 +97,9 @@ works too.
 * `src/audio.cpp` sound mixing (SDL2 on PC, SceAudio on the Vita)
 * `src/plat.cpp` platform layer (window, input, files)
 * `src/save.cpp` saves and settings
+* `tools/comic/` the intro comic: each `pN.py` draws one panel as SVG (needs
+  `rsvg-convert`, Pillow and the fonts Bangers and Comic Neue) and writes
+  `out/pN.png` at 880x464, which goes to `data/ui/intro_N.png`.
 * `tools/` the scripts that converted the levels, sprites, textures and
   sound from the original Godot version of the game. They need that
   original project and are included for reference.
@@ -112,6 +115,9 @@ clothing, `.crowd` crowd clothing, `.decor` doorways.
 Environment variables used for automated testing, for example
 `MC_LEVEL=2` (start in level 2), `MC_ALL_LEVELS=1` (open every level),
 `MC_NOGUARDS=1` (no guards), `MC_FRAMES=600` (quit after 600 frames).
+`MC_FILM="x,z;x,z!;..."` walks Milan along one smooth line through the points
+(used for the trailer; `!` press X, `l` press L, `s` sneak, `r` run, `w2` wait),
+and `MC_MAPFILE=map.txt` writes the walk grid and boxes of a level for a map.
 See `src/game.cpp` and `src/main.cpp` for the full list.
 
 ## Licences

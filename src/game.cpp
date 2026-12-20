@@ -337,6 +337,21 @@ bool Game::load_level(int n) {
 	tv.clear();
 	story = make_story(n, *this);
 	std::printf("game: level %d, %zu guards, %zu objects, %zu moving parts, %zu zones, %zu notes, %zu crowds, %zu rooms\n", n, guards.size(), level.objects.size(), level.movables.size(), level.zones.size(), texts.notes.size(), level.crowds.size(), level.buildings.size());
+	// Tests: the walk grid, boxes and people of the level for a map from above (MC_MAPFILE).
+	if (const char* mf = std::getenv("MC_MAPFILE")) {
+		if (FILE* f = std::fopen(mf, "w")) {
+			std::fprintf(f, "nav %f %f %f %d %d\n", nav.x0, nav.z0, nav.cell, nav.w, nav.h);
+			for (int z = 0; z < nav.h; z++) {
+				for (int x = 0; x < nav.w; x++) std::fputc(nav.blocked[z * nav.w + x] ? '#' : '.', f);
+				std::fputc('\n', f);
+			}
+			for (const Box& b : level.boxes) std::fprintf(f, "box %f %f %f %f %f %f %f\n", b.c.x, b.c.y, b.c.z, b.size.x, b.size.y, b.size.z, b.yaw);
+			for (const Extra& e : level.extras) std::fprintf(f, "extra %f %f %s\n", e.pos.x, e.pos.z, e.name.c_str());
+			for (const GuardDef& d : level.guards) std::fprintf(f, "guard %f %f\n", d.pos.x, d.pos.z);
+			std::fprintf(f, "start %f %f\n", p.pos.x, p.pos.z);
+			std::fclose(f);
+		}
+	}
 	if (std::getenv("MC_BOXES"))
 		for (const Box& b : level.boxes)
 			std::printf("  box (%.1f %.1f %.1f) size %.1f %.1f %.1f yaw %.2f\n", b.c.x, b.c.y, b.c.z, b.size.x, b.size.y, b.size.z, b.yaw);
@@ -380,7 +395,7 @@ void Game::new_game(int n) {
 	// Tests: start with these things in the bag (MC_ITEMS=a,b), these friends (MC_ALLIES).
 	if (const char* it = std::getenv("MC_ITEMS")) for (auto& x : split(it)) items.insert(x);
 	if (const char* al = std::getenv("MC_ALLIES")) for (auto& x : split(al)) lasting_allies.insert(x);
-	if (const char* dg = std::getenv("MC_DISGUISE")) { p.disguise = dg; snap.disguise = dg; snap.look = "teen_" + std::string(dg) + "_hair_buzzed_n_8c6140"; }
+	if (const char* dg = std::getenv("MC_DISGUISE")) { p.disguise = dg; snap.disguise = dg; snap.look = p.look = "teen_" + std::string(dg) + "_hair_buzzed_n_8c6140"; }
 	take_snapshot();
 	restart();
 	cam_focus = p.pos;

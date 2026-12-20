@@ -4,3 +4,4 @@ data/
 *.vpk
 save.txt
 __pycache__/
+tools/comic/out/

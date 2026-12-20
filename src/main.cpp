@@ -88,6 +88,121 @@ int main(int argc, char** argv) {
 				}
 			}
 			for (bool& b : in.pressed) b = false;
+			// MC_FILM "x,z;x,z;..." (trailer shots): Milan follows one smooth line through the
+			// points at a steady pace, looking ahead along it like a player walking with purpose.
+			// A point may end in actions: ! press X, l press L, s toggle sneak, r run, w<sec> wait.
+			// FILM lines in the log report bumps (slower than the stick asks) and drift off the line.
+			if (const char* fm = std::getenv("MC_FILM")) {
+				struct Way { V3 p; std::string act; };
+				static std::vector<Way> ways;
+				static std::vector<V3> line;      // smoothed path
+				static std::vector<int> way_at;   // index in line of each way point
+				static size_t prog = 0, next_way = 1;
+				static float wait = 0, speed = 0.62f, last_d = 0;
+				static bool built = false;
+				static V3 last;
+				if (!built && game.mode == Game::PLAY) {
+					built = true;
+					std::string s = fm;
+					size_t a = 0;
+					while (a < s.size()) {
+						size_t b = s.find(';', a); if (b == std::string::npos) b = s.size();
+						Way w; float x = 0, z = 0; int n = 0;
+						std::sscanf(s.substr(a, b - a).c_str(), "%f,%f%n", &x, &z, &n);
+						w.p = V3(x, 0, z); w.act = s.substr(a + n, b - a - n);
+						ways.push_back(w); a = b + 1;
+					}
+					// The route: grid paths between the points, then rounded (Chaikin) and resampled.
+					std::vector<V3> raw{game.p.pos};
+					std::vector<int> raw_way{0};
+					for (size_t i = 0; i < ways.size(); i++) {
+						V3 goal = game.nav.nearest(ways[i].p);
+						std::vector<V3> seg = game.nav.path(raw.back(), goal);
+						if (seg.empty()) seg.push_back(goal);
+						for (V3 q : seg) raw.push_back(q);
+						raw_way.push_back((int)raw.size() - 1);
+					}
+					std::vector<V3> sm = raw;
+					for (int it = 0; it < 3; it++) {
+						std::vector<V3> o{sm.front()};
+						for (size_t i = 0; i + 1 < sm.size(); i++) {
+							V3 A = sm[i], B = sm[i + 1];
+							o.push_back(V3(A.x * 0.75f + B.x * 0.25f, 0, A.z * 0.75f + B.z * 0.25f));
+							o.push_back(V3(A.x * 0.25f + B.x * 0.75f, 0, A.z * 0.25f + B.z * 0.75f));
+						}
+						o.push_back(sm.back());
+						sm = o;
+					}
+					line.clear(); line.push_back(sm[0]);
+					for (size_t i = 1; i < sm.size(); i++) {
+						V3 A = line.back(), B = sm[i];
+						float l = std::sqrt((B.x - A.x) * (B.x - A.x) + (B.z - A.z) * (B.z - A.z));
+						int k = (int)(l / 0.1f);
+						for (int j = 1; j <= k; j++) line.push_back(V3(A.x + (B.x - A.x) * j / (k + 1e-3f) , 0, A.z + (B.z - A.z) * j / (k + 1e-3f)));
+					}
+					line.push_back(sm.back());
+					// Where each way point falls on the line: the nearest sample after the previous one.
+					way_at.assign(ways.size() + 1, 0);
+					size_t from = 0;
+					for (size_t i = 0; i < ways.size(); i++) {
+						V3 g = game.nav.nearest(ways[i].p);
+						size_t best = from; float bd = 1e9f;
+						for (size_t j = from; j < line.size(); j++) {
+							float d = (line[j].x - g.x) * (line[j].x - g.x) + (line[j].z - g.z) * (line[j].z - g.z);
+							if (d < bd) { bd = d; best = j; }
+						}
+						way_at[i + 1] = (int)best; from = best;
+					}
+					int blocked = 0;
+					for (V3 q : line) if (!game.nav.walkable(q.x, q.z)) blocked++;
+					std::printf("FILM line %zu samples, %d not walkable\n", line.size(), blocked);
+					last = game.p.pos;
+				}
+				in.lx = in.ly = 0;
+				if (built && game.mode == Game::PLAY) {
+					float moved = std::sqrt((game.p.pos.x - last.x) * (game.p.pos.x - last.x) + (game.p.pos.z - last.z) * (game.p.pos.z - last.z));
+					last = game.p.pos;
+					if (wait > 0) { wait -= dt; last_d = 0; }
+					else if (next_way <= ways.size() && game.p.mode == Player::FREE) {
+						// Progress: the nearest line sample in a short window ahead.
+						size_t best = prog; float bd = 1e9f;
+						for (size_t j = prog; j < std::min(line.size(), prog + 40); j++) {
+							float d = (line[j].x - game.p.pos.x) * (line[j].x - game.p.pos.x) + (line[j].z - game.p.pos.z) * (line[j].z - game.p.pos.z);
+							if (d < bd) { bd = d; best = j; }
+						}
+						prog = best;
+						if (std::sqrt(bd) > 0.35f) std::printf("FILM off %.2f m at frame %d (%.1f %.1f)\n", std::sqrt(bd), test_frame, game.p.pos.x, game.p.pos.z);
+						if (last_d > 0.02f && moved < last_d * 0.6f) std::printf("FILM bump at frame %d (%.1f %.1f) %.3f/%.3f\n", test_frame, game.p.pos.x, game.p.pos.z, moved, last_d);
+						int target = way_at[next_way];
+						if ((int)prog >= target - 2) {
+							const std::string& act = ways[next_way - 1].act;
+							if (act.find('!') != std::string::npos) in.pressed[plat::CROSS] = true;
+							if (act.find('l') != std::string::npos) in.pressed[plat::L] = true;
+							if (act.find('s') != std::string::npos) in.pressed[plat::SQUARE] = true;
+							speed = act.find('r') != std::string::npos ? 1.0f : 0.62f;
+							size_t w = act.find('w');
+							if (w != std::string::npos) wait = (float)std::atof(act.c_str() + w + 1);
+							std::printf("TEST reached way %zu at frame %d (%.1f %.1f)\n", next_way, test_frame, game.p.pos.x, game.p.pos.z);
+							next_way++;
+							last_d = 0;
+						} else {
+							// Aim 1.1 m ahead along the line (never past the next way point).
+							size_t aim = std::min<size_t>(prog + 11, (size_t)target);
+							V3 d(line[aim].x - game.p.pos.x, 0, line[aim].z - game.p.pos.z);
+							float dl = std::fmax(std::sqrt(d.x * d.x + d.z * d.z), 1e-3f);
+							float sp = speed;
+							float rest = (target - (int)prog) * 0.1f;
+							if (rest < 0.6f) sp *= std::fmax(0.45f, rest / 0.6f);
+							float cy = game.cam_yaw;
+							V3 fwd(-std::sin(cy), 0, -std::cos(cy)), right(std::cos(cy), 0, -std::sin(cy));
+							in.lx = (d.x * right.x + d.z * right.z) / dl * sp;
+							in.ly = -(d.x * fwd.x + d.z * fwd.z) / dl * sp;
+							last_d = moved > 0.005f ? moved : last_d;
+						}
+					}
+				}
+			} else
+			{
 			// MC_GOTO "x,z;x,z!;..." walks to each point in turn (! = press X there, w = wait 2 s).
 			static size_t wp = 0;
 			static float wait = 0;
@@ -127,6 +242,7 @@ int main(int argc, char** argv) {
 						in.ly = -(d.x * fwd.x + d.z * fwd.z) / dl * sp;
 					}
 				}
+			}
 			}
 			if (const char* pr = std::getenv("MC_PRESS")) {
 				std::string s = std::string(",") + pr + ",";
@@ -234,10 +350,10 @@ int main(int argc, char** argv) {
 			glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 			gfx::begin_2d();
 			gfx::text(30, 18, "METAL CLEATS", 2.2f, 0xdc1a22ff);
-			gfx::text(30 + 12 * 13.2f + 16, 22, "TACTICAL AUTOGRAPH OPERATIONS", 1.3f, 0x262629ff);
+			gfx::text(30 + gfx::text_width("METAL CLEATS", 2.2f) + 16, 22, "TACTICAL AUTOGRAPH OPERATIONS", 1.3f, 0x262629ff);
 			float a = clampf(app_time / 0.35f, 0, 1);
-			float w = 640, h = 640 * 428.0f / 568.0f;
-			gfx::image(panels[panel], (plat::W - w) * 0.5f, 52 + (1 - a) * 12, w, h, a);
+			float w = 880, h = 464;
+			gfx::image(panels[panel], (plat::W - w) * 0.5f, 46 + (1 - a) * 12, w, h, a);
 			std::string pg = std::to_string(panel + 1) + "/6   X NEXT   START SKIP";
 			text_c(plat::W * 0.5f, plat::H - 26, pg, 1.4f, 0x262629aa);
 			gfx::end_2d();
