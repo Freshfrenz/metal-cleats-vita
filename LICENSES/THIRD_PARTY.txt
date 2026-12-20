@@ -1,0 +1,39 @@
+Third party software and assets in Metal Cleats 0.90 (PS Vita)
+================================================================
+
+vitaGL (Rinnegatamante and contributors)
+  https://github.com/Rinnegatamante/vitaGL
+  GNU Lesser General Public License 3.0
+  (vitaGL_COPYING_LESSER_LGPL3.txt together with vitaGL_COPYING_GPL3.txt)
+
+vitaShaRK (Rinnegatamante)
+  https://github.com/Rinnegatamante/vitaShaRK
+  GNU Lesser General Public License 3.0 (vitaShaRK_LICENSE_LGPL3.txt)
+
+math-neon (Lachlan Tychsen-Smith)
+  GNU Lesser General Public License 3.0 (math-neon_COPYING.txt)
+
+These three libraries are linked statically into eboot.bin. As the
+LGPL requires, the full source code of the game is published (see the
+source link in README.txt), so you can rebuild the game with your own
+or a modified version of these libraries.
+
+stb_image, stb_image_write, stb_vorbis, stb_easy_font (Sean Barrett)
+  https://github.com/nothings/stb
+  Public domain or MIT, at your choice (text inside each header)
+
+Open Sans (The Open Sans Project Authors)
+  SIL Open Font License 1.1 (OpenSans_OFL.txt)
+  Baked into data/ui/font.png.
+
+Universal Base Characters by Quaternius
+  https://quaternius.com
+  CC0 1.0 (Quaternius_CC0.txt)
+  Base for the character sprites; clothing was painted on top.
+
+Props from Poly Haven
+  https://polyhaven.com
+  CC0 1.0 (public domain): bench, chairs, desk, plants, sofa, shelves,
+  football, wet floor sign, lamps and television.
+
+Shader compiler libshacccg.suprx belongs to Sony and is NOT included.
